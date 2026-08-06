@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أمان POS — أبلكيشن التنفيذ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Markazi+Text:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F7FAFB; --paper-2:#EAF3F4; --ink:#163B40; --ink-soft:#5B7278; --line:#DCE7E8;
+    --teal:#00A8C2; --teal-dark:#00838F;
+    --gold:#ED7129; --green:#2F6B45; --green-bg:#E4EEE3; --red:#A83B2E; --red-bg:#F4E4DF;
+    --amber:#ED7129; --amber-bg:#FDEEE3; --card:#FFFFFF;
+    --install:#00838F; --install-bg:#DCF1F3; --removal:#5B6B75; --removal-bg:#E7EBED; --dot-off:#DCE7E8;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans Arabic',sans-serif;min-height:100vh;}
+  .display{font-family:'Markazi Text',serif;}
+
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(180deg,#0C3D46 0%,#04181C 100%);}
+  .login-box{background:var(--card);border-radius:24px;padding:44px 36px;width:100%;max-width:360px;box-shadow:0 20px 50px rgba(0,168,194,.14);}
+  .brand-logo{display:block;width:84px;height:84px;margin:0 auto 14px;border-radius:20px;object-fit:cover;box-shadow:0 8px 20px rgba(0,168,194,.28);}
+  .login-box .display{font-size:28px;text-align:center;display:block;margin-bottom:2px;}
+  .login-box .lead{text-align:center;color:var(--ink-soft);font-size:13px;margin-bottom:26px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12.5px;color:var(--ink-soft);margin-bottom:5px;}
+  .field input{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:9px;font-family:inherit;font-size:14.5px;background:#fff;}
+  .login-box button{width:100%;background:var(--teal);color:var(--paper);border:none;border-radius:9px;padding:12px;font-family:inherit;font-size:14.5px;font-weight:700;cursor:pointer;margin-top:8px;}
+  .err{color:var(--red);font-size:12.5px;margin-top:10px;text-align:center;}
+  .hint{margin-top:18px;font-size:11px;color:var(--ink-soft);background:var(--paper-2);padding:9px 11px;border-radius:8px;line-height:1.8;}
+  .footer-note{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:11.5px;color:var(--ink-soft);line-height:1.8;}
+
+  .topbar{background:var(--teal);color:var(--paper);padding:16px 32px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;}
+  .brand{display:flex;align-items:baseline;gap:8px;}
+  .brand .display{font-size:22px;font-weight:600;}
+  .brand small{color:rgba(255,255,255,.8);font-size:12px;}
+  .who{display:flex;align-items:center;gap:12px;font-size:13px;}
+  .who b{color:#FFE1C7;}
+  .logout{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:7px 14px;font-family:inherit;font-size:12.5px;cursor:pointer;}
+
+  .main{padding:28px 32px;max-width:1100px;margin:0 auto;}
+  .role-header{margin-bottom:22px;}
+  .role-header h1{font-family:'Markazi Text',serif;font-size:30px;margin:0 0 4px;}
+  .role-header p{margin:0;color:var(--ink-soft);font-size:13.5px;}
+
+  .stats-row{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:130px;}
+  .stat b{display:block;font-size:22px;font-family:'Markazi Text',serif;}
+  .stat span{font-size:12px;color:var(--ink-soft);}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;}
+  .empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:40px;text-align:center;color:var(--ink-soft);font-size:14px;}
+  .req-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;transition:box-shadow .15s, transform .15s;}
+  .req-card:hover{box-shadow:0 6px 18px rgba(27,36,30,.08);transform:translateY(-2px);}
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+  .type-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;}
+  .type-badge.install{background:var(--install-bg);color:var(--install);}
+  .type-badge.removal{background:var(--removal-bg);color:var(--removal);}
+  .req-card .id{font-size:11px;color:var(--ink-soft);}
+  .req-card h3{margin:2px 0 8px;font-size:17px;}
+  .meta-row{font-size:12.5px;color:var(--ink-soft);display:flex;flex-direction:column;gap:3px;margin-bottom:12px;}
+  .action-hint{font-size:12px;font-weight:700;color:var(--gold);}
+
+  .overlay{position:fixed;inset:0;background:rgba(27,36,30,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .overlay.open{display:flex;}
+  .modal{background:var(--card);border-radius:16px;max-width:600px;width:100%;max-height:88vh;overflow-y:auto;padding:28px 30px;position:relative;}
+  .modal .close{position:absolute;left:18px;top:18px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--ink-soft);}
+  .modal h2{font-family:'Markazi Text',serif;font-size:26px;margin:0 0 4px;}
+  .modal .sub{color:var(--ink-soft);font-size:13px;margin-bottom:16px;}
+  .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 20px;font-size:13.5px;margin-bottom:18px;}
+  .detail-grid div b{display:block;color:var(--ink-soft);font-size:11.5px;font-weight:500;margin-bottom:1px;}
+  .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 18px;}
+  .gallery .ph{aspect-ratio:1;background:var(--paper-2);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:19px;color:var(--ink-soft);}
+  .gallery .ph span{font-size:9.5px;}
+  .highlight-box{background:var(--amber-bg);color:var(--gold);border-radius:10px;padding:12px 14px;font-size:13.5px;font-weight:600;margin-bottom:16px;}
+  .btn{width:100%;border:none;border-radius:9px;padding:13px 14px;font-family:inherit;font-size:14.5px;font-weight:700;cursor:pointer;background:var(--gold);color:#fff;}
+  .note{font-size:11.5px;color:var(--ink-soft);margin-top:12px;line-height:1.7;background:var(--paper-2);padding:9px 11px;border-radius:8px;}
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-wrap">
+  <div class="login-box">
+    <img class="brand-logo" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCADwAPADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCpRRRX6EfzqFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRXtvww+F2kvoMOv8AioeZ58fnR27SFI448ZDORjJI564Arc1fwb8L9V0O8urKWxtktYy0l1ZXO4xYHUjJB+hHNeXPNaMZuKTduqPqaPCeMqUFVlKMW1dJuzt939dbHztRTpQgkYRsWQE7WIwSOxx2ptemfLvQKKKKYgooooAKKKKACiiigAooooAKKKKACiinyxPGFLjG7kZrOVWEZKEnq9l39DaGHq1ISqRi3GNru2iu7K76XewyiiitDEACSAOprtV+FfjogEaJwen+kxf/ABVcZH/rF/3hX2lD/qU/3RXlZnjamF5eRLW+/wAj6zhjIsPmvtfbNrlta1ut+6fY+N9a0y90fU5tN1GHybqAgSJuDYJAPUcdCKp11/xm/wCSm61/11T/ANFrXIV6FGbqU4yfVJnzuOoxoYmpSjtGTX3OwUUUVqcoUUUUAFXtC0i/13VItM0yDz7qUNsTcFzgEnk8dAao1r+D9euPDXiC31m1ginlgDBUkztO5SvOPrUVHJQfJv0N8MqTrRVZ2jdXtvbqfSHjPw/qOvfDQ6LalbS9a3h/ds2Fyu0lCR24xnpXiafC34gRrJHHpZVZBtcLdxgOAc4PzcjIBrrbD4s+Nr+Dz7HwhHdRZK74YZnXPpkd6ZqHxd8ZaciPqHhSG0VzhTPFKgY+gzXgYaGNw6cIKOrvv/wT9AzOtkuYONerKasrXSdrfc+549dQS2t1LbTrtlhdo3XOcMDgj86jqfUblr3ULm8dQrXEryso6AsScD86gr6FXtqfnU+XmfLsFFFFMkKKKKACiiigAooooAKKKKACitDQkkuLxbC3s1uri7IhiU9QxOBitDxn4Q1vwneCDVLf905/dXEeTFJ9D6+x5rJ1YqfI3r0OlYWrKi60U3Fbu2i9TmbbUis5jSycSA/em7fQD/GrdxLLKFaU5PsMYqLjIJAOKkmcOFwMEda+Kp5LmFHiCGLqT9pTfNr/AC6Oya6LtbT0Z+qYvivJcXwdUy3D0lRrJwbjup2kryUt2+6eq6XSI6K7z4afDpvGmm3V4urCy+zzCLaYN+75Qc53D1qf4j/DJ/B2gx6o2sLeb7hYfLFvsxkMc53H0r7B42gqvsub3vmfm6yTHPC/W1D93a97rb0vc8+j/wBYv+8K+0of9Sn+6K+LY/8AWL/vCvtKH/Up/uivIz7/AJd/P9D7DgH/AJf/APbv/tx8tfGb/kputf8AXVP/AEWtchXX/Gb/AJKbrX/XVP8A0WtchXs4X+BD0X5HxWbf79W/xS/NhRRWj4e0TU9f1JNP0m0e5uG5wOAo9WPQD3NbSkoq7ehxU6c6klCCu30RnUV7LpPwKuHhV9V16OGQjmO3g3gf8CJH8qXVvgVcJCX0rXo5pAOI7iHYD/wJSf5Vw/2phb25vwZ7/wDqrmvJz+y/FX+654zRWl4j0LVfD2otYataPbTjkZ5Vx6qRwRWbXdGSkrxd0eBUpzpScJqzXRn0b+zn/wAk9f8A6/pf5LWV+07/AMgLR/8Ar6f/ANArV/Zz/wCSev8A9f0v8lrK/ad/5AWj/wDX0/8A6BXzFP8A5GfzZ+p4j/kmF/gj+aPB6KKK+pPykKKKKACiiigAooooAKKKKACiiigD0z9nTS473xtLfSqGFhbF0z2djtB/LdXtnxCmsbbwXqtzqNpFd28VuzGGVcqzdFH5kc15L+zHMi65rFuSN8lsjr9FYg/+hCvVfibp8+qeAdYsbZS8z25ZFHVipDYH1xivlcxd8clLbT7j9X4bhyZFKVNXk1N/PVL8kfJh5PTFFFFfVH5Se+fsyf8AItar/wBfo/8AQBV39pH/AJEO3/7CEf8A6A9L+znp01n4Jmu5kKi9umkjBHVAAufzBqr+0vdJH4T060J+ea93geyo2f8A0IV8tfmzPTv+R+qpOlwx7+nufm9PzPAY/wDWL/vCvtKH/Up/uivi2P8A1i/7wr7Sh/1Kf7oroz7/AJd/P9DzuAf+X/8A27/7cfLXxm/5KbrX/XVP/Ra1yFdh8aFK/E3WcjGZEP8A5DWuPr2cL/Ah6L8j4rNv9/rf4pfmwr6i+D3heHw54QtmaIC+vUWe5cjnkZVfoAfzzXzNpMIudVs7duks6IfoWAr7MUBVCqMADAFeTnlVqMaa6n1/AmEhOrVxElrGyXzvf8jn/F3jTw94W8tNXvdk0g3JDGheQj1wOg9zUfhHxz4b8UTPb6Vek3CLuMEqFHx6gHqPpXzt8V7ua8+ImtvM5Yx3TRLk9FT5QP0qL4YzTwfEHQ3tywc3iIcd1Y4YfkTWayin9X57vmtfyOiXGGI/tL2CgvZ83L1vva97/ofRnxL8LW/irwxcWbRr9siUyWkmOVkA6Z9D0P8A9avlFlKsVYEEHBB7V9q18eeLVjTxVq6RY2LfTBcem81WR1ZNSpvZamfHeEpxlSxCXvO6fnbY96/Zz/5J6/8A1/S/yWsr9p3/AJAWj/8AX0//AKBWr+zn/wAk9f8A6/pf5LWV+07/AMgLR/8Ar6f/ANArmp/8jP5s9PEf8kwv8EfzR4PRRRX1J+UhRRRQAUUUUAFFFFABRRRQAUUUUAdF8OvER8L+LbPVWDGAEx3CjqY24P4jg/hX1dZXVve2kV3aTJNBMgeORDkMp6EV8X12HgL4ha74R/0e3ZbuwJy1rMTgHuVPVT+ntXkZllzxNpw+JfifYcMcRRy29Cv/AA2737P/ACPYfFvwi8O65fSX1tLPpdxKxaQQgGNiep2nofoRVDRfgjoFpdLNqOo3eoIpz5W0RK31xk4+hFP0z42+GZ4gb6y1Czk7gIsi/gQc/pU158avCMMZMEWo3L44VYQv6k15a/tKK9mr2/rqfVSfDVSft24X3/qP/APR4IYLW2SCCNIYYlCoijCqoHAHoK+afjb4pi8SeK/LspBJYWCmGJgeHbPzsPbIAHsKn8e/FbWfEdvJYWUQ0ywfh1R90kg9GbjA9h+teeV6GW5dKjL2tXc+c4m4kpY2n9VwvwdXte2yS7ACRyOtfYPhDVIda8MadqcDhlngUtjs2MMPwIIr4+rsfh18QdW8HO0EaLeafI257Z2xg/3lP8J/Q10Zng5YmmuTdHBwvnVPLMRJVvgnu+zWz/M9q+IHwy0jxbqI1NrqexvdgR3jUMsgHTKnuOmc1y3/AAoi0/6GS4/8BR/8VWxYfGvwnNEDdQajayd1MIcfmDVn/hcfgr/nvff+Axrx4PMaUeSKdl5XPsq0OG8XN1qkoNvf3mvwujF0/wCCFpaX9vdjxFO5glWQKbUDO0g4+97V67Xnn/C4/BX/AD3vv/AY0f8AC4/BX/Pe+/8AAY1jXp42u06kW7eR2YHE5HgE1h6kY3397/NnnM3gXVfGHxN1/wAjNtp8eoSia7dcqPm+6o/ib27d69K8B/CzRfC+pLqbXM2oXsYIieRQqx5GMhR3x3Jrg/DnxZ/svxbqS3Hm3WgXd5JLD8uJIAzE5A7j1X8vfq9U+NnhiCEmwtL+9l7KUEa/iSc/oa7cVHHytTivdstv1PEyueQ0nLE1Jp1FJvX16Lquz1Z3XjDXLbw54dvNXumAEMZ8tSeXc/dUfU18hTyvPPJNK26SRi7H1JOTXRePPGuseMLxZL91itoj+5tY87E9/dvc/pXNV6WW4J4WDcviZ81xNnkc0rxVL4I7ed93/kfRv7Of/JPX/wCv6X+S1lftO/8AIC0f/r6f/wBArI+D/wAQvDnhjwk2m6rJcrcG6eXEcJYbSFxz+FUPjX440HxZpenW+kSXDSW87O/mRFBgrivPhh6qzDn5Xa71Po6+ZYR8PKgqi5+VK19d10PLaKKK+iPzYKKKKACiiigAooooAKKKKACiiigCfTorea/t4bu4+zW7yKss23d5ak8tjvgc1Z8RWun2WtXNrpV//aFlG2Irjbt3jA7fXI/Cp/BaJL4w0aORFdHv4VZWGQQXGQRXZfFDwR4in8dalPpPh24exdkMJt4hsxsUHGOnINcs68YVlGTtp8tz1aGBqV8FKrThzNSS0Tb2fbS3y+Z5tRXSf8IH4y/6FrUv+/Jo/wCED8Zf9C1qX/fk1p9YpfzL70c/9nYv/n1L/wABf+RzdFekeDLX4heFY7hbDwaZmnZWZ7mzLsAM8DkYHNa3xN8H6jrel6P4g0vwxNaancqyajZwRY2MOjY7Zwee4IrneNhGoou1n1uvxXQ9COR1p4Z1YqXPHVxcWtL20fX0PLtBtrG71i1ttSvfsNnJIFmuNu7y19cV13w48M6HrnjfUtKnmkvtPgt5pIJkJjMm1lCt+IPSrHw68E+I7fxtpU2qeHLtbJZ8zGaDKBcHrnjFdD8PIo4fjb4nihjWONIrtVRFwFHmLwAOlY4rE6TVOW0b6ep2ZVljUqMsRT3qWs07tct+ulvl8zxs8E0V6b8F7QHS/EmqWFjBf67Zwp9hglUNjOcsB3PA/l3p3xusT/ZfhvWrvTo7DVb23db6NI9nzqFPI9eT/kVusYvb+xt/Vr7fqcP9jS+ofXObpe1tLc3Lv3v07HmFFFFdp4gUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB1Hw2k8OW2vpqXiK/ntY7FkngWKMsZnVs7TgHA49ql8S+PNf1DxBf32navqVlazzFooEuGUIvQcA4BwOcd65KisHh4SqOpLXpr0O+OY1oYdUKfuq921dNvzd+huf8ACYeK/wDoZNW/8C3/AMaP+Ew8V/8AQyat/wCBb/41h0VXsaf8q+4y+u4n/n5L72df4Y8U6nc63BDr/jHXLPT23ebNDcOzLwccc98djVC58XeJVuZVt/E+sSQhyI2a5cFlzwSM8HFc/RU/V6fNe34I0eY4h01Dme+93f032Nz/AITDxX/0Mmrf+Bb/AONa3w6uLaXWdS1LV9dNpObdtjSXskBuJGI4Z1BbHBJ98VxtFE6EJRcVpfsFHH1YVY1Jtyt0bdjpvAf9kQ63PJq3iK+0aOJD5dxY7i8h3AbQQCcEc1pfFfxdZeJJ9OstK+1NYabCY45rliZJmOMsc8/wjrz1rh6KTw8XVVVvVFLMakcK8LFJRlu9bvW9t7fcgoooroPPCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP//Z" alt="أمان">
+    <span class="display">أمان POS</span>
+    <div class="lead">أبلكيشن التنفيذ — تسجيل الدخول</div>
+    <div class="field"><label>الكود الشخصي (Username)</label><input id="loginCode" placeholder="مثال: WH01" autocomplete="off"></div>
+    <div class="field"><label>الرقم السري</label><input id="loginPin" type="password" placeholder="••••" autocomplete="off"></div>
+    <button onclick="tryLogin()">دخول</button>
+    <div class="err" id="loginErr" style="display:none">الكود أو الرقم السري غير صحيح</div>
+        <div class="footer-note">اليوزر بتاعك هو كودك الشخصي ولا يتغيّر. استخدم الباسورد اللي وصلك بالظبط.</div>
+<div class="hint">للتجربة: المخزن WH01/4444 · الحسابات ACC01/5555</div>
+  </div>
+</div>
+
+<div id="appScreen" style="display:none">
+  <div class="topbar">
+    <div class="brand"><span class="display">أمان POS</span><small>أبلكيشن التنفيذ</small></div>
+    <div class="who"><span id="whoName"></span> <b id="whoRole"></b><button class="logout" onclick="logout()">خروج</button></div>
+  </div>
+  <div class="main">
+    <div class="role-header"><h1 id="roleTitle"></h1><p id="roleDesc"></p></div>
+    <div class="stats-row" id="statsRow"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay"><div class="modal" id="modalBody"></div></div>
+
+<script>
+const API_URL = 'https://script.google.com/a/macros/aman.eg/s/AKfycbzhQxpFaT6RaqekR2E-7K2U5i1LJ_Fg2o1-sK88uBLtHp__ppStbKpI28X_qqkdRave/exec';
+
+function jsonp(params){
+  return new Promise((resolve, reject)=>{
+    const cbName = 'cb_' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    window[cbName] = (data)=>{ resolve(data); delete window[cbName]; script.remove(); };
+    const url = new URL(API_URL);
+    Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
+    url.searchParams.set('callback', cbName);
+    script.src = url.toString();
+    script.onerror = ()=>reject(new Error('تعذر الاتصال بالسيرفر'));
+    document.body.appendChild(script);
+  });
+}
+async function apiGet(params){ return jsonp(params); }
+async function apiPost(action, payload){ return jsonp({action, ...payload}); }
+
+const STAGES = ['supervisor','sales','regional','warehouse','field','accounts'];
+const STAGE_LABEL = {supervisor:'المشرف', sales:'مدير المبيعات', regional:'المدير الإقليمي', warehouse:'المخزن', field:'التنفيذ الميداني', accounts:'الحسابات'};
+const ROLE_INFO = {
+  warehouse:{title:'طلبات جاهزة للتنفيذ في المخزن', desc:'صرف أجهزة التركيب، واستلام أجهزة التنزيل المرتجعة'},
+  accounts:{title:'طلبات بانتظار التسوية المالية', desc:'استلام العقود الأصلية ومبالغ التركيبات النقدية'}
+};
+
+let requests = [];
+let currentUser = null;
+
+async function tryLogin(){
+  const code = document.getElementById('loginCode').value.trim();
+  const pin = document.getElementById('loginPin').value.trim();
+  document.getElementById('loginErr').style.display='none';
+
+  const result = await apiPost('login', {code, pin});
+  const validRoles = ['warehouse','accounts'];
+  if(!result.success || !validRoles.includes(result.user.role)){
+    document.getElementById('loginErr').style.display='block';
+    return;
+  }
+  currentUser = result.user;
+  currentUser.code = code;
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('appScreen').style.display='block';
+  document.getElementById('whoName').textContent = currentUser.name;
+  document.getElementById('whoRole').textContent = roleArabic(currentUser.role) + ' · ' + currentUser.region;
+  document.getElementById('roleTitle').textContent = ROLE_INFO[currentUser.role].title;
+  document.getElementById('roleDesc').textContent = ROLE_INFO[currentUser.role].desc;
+  render();
+}
+function logout(){
+  currentUser=null;
+  document.getElementById('loginCode').value='';
+  document.getElementById('loginPin').value='';
+  document.getElementById('loginErr').style.display='none';
+  document.getElementById('appScreen').style.display='none';
+  document.getElementById('loginScreen').style.display='flex';
+}
+function roleArabic(r){ return {warehouse:'المخزن', accounts:'الحسابات'}[r]; }
+function roleStageIndex(role){ return STAGES.indexOf(role); }
+function typeBadge(t){ return t==='install' ? '<span class="type-badge install">تركيب</span>' : '<span class="type-badge removal">تنزيل</span>'; }
+
+function actionLabel(r){
+  if(currentUser.role==='warehouse') return r.type==='install' ? 'صرف الجهاز' : 'استلام الجهاز المرتجع';
+  return r.type==='install' ? 'استلام العقد + 250 ج' : 'تسجيل استلام الجهاز';
+}
+
+async function render(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '<div class="empty">جاري التحميل...</div>';
+
+  const mine = await apiGet({action:'listRequests', role:currentUser.role, region:currentUser.region});
+  requests = mine;
+
+  const stats = document.getElementById('statsRow');
+  const installCount = mine.filter(r=>r.type==='install').length;
+  const removalCount = mine.filter(r=>r.type==='removal').length;
+  stats.innerHTML = `
+    <div class="stat"><b>${mine.length}</b><span>إجمالي المعلق</span></div>
+    <div class="stat"><b>${installCount}</b><span>تركيبات</span></div>
+    <div class="stat"><b>${removalCount}</b><span>تنزيلات</span></div>`;
+
+  if(mine.length===0){ grid.innerHTML = '<div class="empty">مفيش طلبات بانتظارك دلوقتي 👌</div>'; return; }
+
+  grid.innerHTML = mine.map(r => {
+    const gi = requests.indexOf(r);
+    return `
+    <div class="req-card" onclick="openModal(${gi})">
+      <div class="card-top">${typeBadge(r.type)}<span class="id">${r.id}</span></div>
+      <h3>${r.shop}</h3>
+      <div class="meta-row"><span>📍 ${r.area} · ${r.date}</span><span>👤 ${r.agent}</span></div>
+      <div class="action-hint">الإجراء المطلوب: ${actionLabel(r)}</div>
+    </div>`;
+  }).join('');
+}
+
+function openModal(gi){
+  const r = requests[gi];
+  let highlight = '';
+  if(currentUser.role==='accounts' && r.type==='install'){
+    highlight = '<div class="highlight-box">💰 لا تنسَ استلام العقد الأصلي الموقع + مبلغ 250 جنيه نقدي من المندوب</div>';
+  } else if(currentUser.role==='accounts' && r.type==='removal'){
+    highlight = '<div class="highlight-box">ℹ️ طلب تنزيل — لا يوجد مبلغ مسترد، تسجيل استلام الجهاز فقط</div>';
+  } else if(currentUser.role==='warehouse' && r.type==='removal'){
+    highlight = '<div class="highlight-box">📦 تأكد من استلام الجهاز المرتجع بحالة سليمة قبل تأكيد الاستلام</div>';
+  }
+
+  document.getElementById('modalBody').innerHTML = `
+    <button class="close" onclick="closeModal()">✕</button>
+    <h2>${r.shop}</h2>
+    <div class="sub">${r.id} · ${typeBadge(r.type)} POS · ${r.agent}</div>
+    <div class="detail-grid">
+      <div><b>صاحب المحل</b>${r.owner}</div>
+      <div><b>المندوب</b>${r.agent}</div>
+      <div><b>المنطقة</b>${r.area}</div>
+      <div><b>التاريخ</b>${r.date}</div>
+    </div>
+    <div class="gallery">
+      <div class="ph">🪪<span>البطاقة</span></div>
+      <div class="ph">🏪<span>المحل</span></div>
+      <div class="ph">🧾<span>الإيصال</span></div>
+      <div class="ph">📄<span>العقد</span></div>
+    </div>
+    ${highlight}
+    <button class="btn" onclick="advance(${gi})">تأكيد: ${actionLabel(r)}</button>
+    <div class="note">بعد التأكيد، الطلب يختفي من قايمتك وينتقل للمرحلة التالية تلقائياً.</div>
+  `;
+  document.getElementById('overlay').classList.add('open');
+}
+
+async function advance(gi){
+  const id = requests[gi].id;
+  closeModal();
+  await apiPost('advanceStage', {id});
+  render();
+}
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); }
+document.getElementById('overlay').addEventListener('click', e=>{ if(e.target.id==='overlay') closeModal(); });
+</script>
+</body>
+</html>
