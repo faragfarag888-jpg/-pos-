@@ -117,21 +117,20 @@
 <script>
 const API_URL = 'https://script.google.com/a/macros/aman.eg/s/AKfycbzhQxpFaT6RaqekR2E-7K2U5i1LJ_Fg2o1-sK88uBLtHp__ppStbKpI28X_qqkdRave/exec';
 
-function jsonp(params){
-  return new Promise((resolve, reject)=>{
-    const cbName = 'cb_' + Math.random().toString(36).slice(2);
-    const script = document.createElement('script');
-    window[cbName] = (data)=>{ resolve(data); delete window[cbName]; script.remove(); };
-    const url = new URL(API_URL);
-    Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
-    url.searchParams.set('callback', cbName);
-    script.src = url.toString();
-    script.onerror = ()=>reject(new Error('تعذر الاتصال بالسيرفر'));
-    document.body.appendChild(script);
-  });
+async function apiGet(params){
+  const url = new URL(API_URL);
+  Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
+  const res = await fetch(url);
+  return res.json();
 }
-async function apiGet(params){ return jsonp(params); }
-async function apiPost(action, payload){ return jsonp({action, ...payload}); }
+async function apiPost(action, payload){
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify({action, ...payload})
+  });
+  return res.json();
+}
 
 const STAGES = ['supervisor','sales','regional','warehouse','field','accounts'];
 const STAGE_LABEL = {supervisor:'المشرف', sales:'مدير المبيعات', regional:'المدير الإقليمي', warehouse:'المخزن', field:'التنفيذ الميداني', accounts:'الحسابات'};
@@ -139,7 +138,7 @@ const STAGE_LABEL = {supervisor:'المشرف', sales:'مدير المبيعات
 let requests = [];
 let currentUser = null;
 let selectedType = 'install';
-let uploaded = {card:false, shop:false, receipt:false, contract:false};
+let uploadedImages = {card:null, shop:null, receipt:null, contract:null};
 
 async function tryLogin(){
   const code = document.getElementById('loginCode').value.trim();
@@ -192,10 +191,10 @@ function renderNewForm(){
       <div class="field"><label>المنطقة</label><input id="fArea"></div>
       <div class="field"><label>رقم موبايل التاجر</label><input id="fPhone" type="tel"></div>
       <div class="uploads">
-        <div class="upload-box" id="upCard"><label><span class="ic">🪪</span>صورة البطاقة<input type="file" accept="image/*" onchange="markUploaded('card')"></label></div>
-        <div class="upload-box" id="upShop"><label><span class="ic">🏪</span>صورة المحل<input type="file" accept="image/*" onchange="markUploaded('shop')"></label></div>
-        <div class="upload-box" id="upReceipt"><label><span class="ic">🧾</span>صورة الإيصال<input type="file" accept="image/*" onchange="markUploaded('receipt')"></label></div>
-        <div class="upload-box" id="upContract"><label><span class="ic">📄</span>العقد الموقع<input type="file" accept="image/*" onchange="markUploaded('contract')"></label></div>
+        <div class="upload-box" id="upCard"><label><span class="ic">🪪</span>صورة البطاقة<input type="file" accept="image/*" capture="environment" onchange="markUploaded('card', this)"></label></div>
+        <div class="upload-box" id="upShop"><label><span class="ic">🏪</span>صورة المحل<input type="file" accept="image/*" capture="environment" onchange="markUploaded('shop', this)"></label></div>
+        <div class="upload-box" id="upReceipt"><label><span class="ic">🧾</span>صورة الإيصال<input type="file" accept="image/*" capture="environment" onchange="markUploaded('receipt', this)"></label></div>
+        <div class="upload-box" id="upContract"><label><span class="ic">📄</span>العقد الموقع<input type="file" accept="image/*" capture="environment" onchange="markUploaded('contract', this)"></label></div>
       </div>
       <button class="submit-btn" onclick="submitRequest()">إرسال الطلب للمشرف</button>
     </div>`;
@@ -206,10 +205,42 @@ function setType(t){
   document.getElementById('btnInstall').classList.toggle('active', t==='install');
   document.getElementById('btnRemoval').classList.toggle('active', t==='removal');
 }
-function markUploaded(key){
-  uploaded[key] = true;
+function readAndCompressImage(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onerror = ()=>reject(new Error('تعذرت قراءة الصورة'));
+    reader.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>{
+        const maxW = 900;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = ()=>reject(new Error('تعذر تحميل الصورة'));
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function markUploaded(key, inputEl){
+  const file = inputEl.files && inputEl.files[0];
+  if(!file) return;
   const map = {card:'upCard', shop:'upShop', receipt:'upReceipt', contract:'upContract'};
-  document.getElementById(map[key]).classList.add('filled');
+  const box = document.getElementById(map[key]);
+  box.querySelector('.ic').textContent = '⏳';
+  try{
+    uploadedImages[key] = await readAndCompressImage(file);
+    box.classList.add('filled');
+    box.querySelector('.ic').textContent = '✅';
+  }catch(err){
+    box.querySelector('.ic').textContent = '⚠️';
+  }
 }
 
 async function submitRequest(){
@@ -222,17 +253,23 @@ async function submitRequest(){
   const date = new Date().toISOString().slice(0,10);
 
   const btn = document.querySelector('.submit-btn');
-  btn.disabled = true; btn.textContent = 'جاري الإرسال...';
+  btn.disabled = true; btn.textContent = 'جاري رفع المستندات والإرسال...';
 
   await apiPost('createRequest', {
     type:selectedType, shop, owner, nationalId, region:currentUser.region,
-    area: gov+' — '+area, phone, agentCode:currentUser.code, date
+    area: gov+' — '+area, phone, agentCode:currentUser.code, date,
+    cardImage: uploadedImages.card, shopImage: uploadedImages.shop,
+    receiptImage: uploadedImages.receipt, contractImage: uploadedImages.contract
   });
 
   document.getElementById('okMsg').style.display='block';
   ['fShop','fOwner','fNid','fGov','fArea','fPhone'].forEach(i=>document.getElementById(i).value='');
-  uploaded = {card:false, shop:false, receipt:false, contract:false};
-  ['upCard','upShop','upReceipt','upContract'].forEach(i=>document.getElementById(i).classList.remove('filled'));
+  uploadedImages = {card:null, shop:null, receipt:null, contract:null};
+  ['upCard','upShop','upReceipt','upContract'].forEach(id=>{
+    const box = document.getElementById(id);
+    box.classList.remove('filled');
+    box.querySelector('.ic').textContent = {upCard:'🪪', upShop:'🏪', upReceipt:'🧾', upContract:'📄'}[id];
+  });
   btn.disabled = false; btn.textContent = 'إرسال الطلب للمشرف';
   setTimeout(()=>{ switchTab('mine'); }, 900);
 }

@@ -115,21 +115,20 @@
 <script>
 const API_URL = 'https://script.google.com/a/macros/aman.eg/s/AKfycbzhQxpFaT6RaqekR2E-7K2U5i1LJ_Fg2o1-sK88uBLtHp__ppStbKpI28X_qqkdRave/exec';
 
-function jsonp(params){
-  return new Promise((resolve, reject)=>{
-    const cbName = 'cb_' + Math.random().toString(36).slice(2);
-    const script = document.createElement('script');
-    window[cbName] = (data)=>{ resolve(data); delete window[cbName]; script.remove(); };
-    const url = new URL(API_URL);
-    Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
-    url.searchParams.set('callback', cbName);
-    script.src = url.toString();
-    script.onerror = ()=>reject(new Error('تعذر الاتصال بالسيرفر'));
-    document.body.appendChild(script);
-  });
+async function apiGet(params){
+  const url = new URL(API_URL);
+  Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
+  const res = await fetch(url);
+  return res.json();
 }
-async function apiGet(params){ return jsonp(params); }
-async function apiPost(action, payload){ return jsonp({action, ...payload}); }
+async function apiPost(action, payload){
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify({action, ...payload})
+  });
+  return res.json();
+}
 
 let requests = [];
 let currentUser = null;

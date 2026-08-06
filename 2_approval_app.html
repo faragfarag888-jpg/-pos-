@@ -85,6 +85,7 @@
   .pill.rejected{background:var(--red-bg);color:var(--red);}
   .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 18px;}
   .gallery .ph{aspect-ratio:1;background:var(--paper-2);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:19px;color:var(--ink-soft);}
+  .gallery .ph.has-img{background-size:cover;background-position:center;display:block;text-decoration:none;}
   .gallery .ph span{font-size:9.5px;}
   .actions{display:flex;gap:10px;}
   .btn{flex:1;border:none;border-radius:9px;padding:11px 14px;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;}
@@ -126,21 +127,20 @@
 <script>
 const API_URL = 'https://script.google.com/a/macros/aman.eg/s/AKfycbzhQxpFaT6RaqekR2E-7K2U5i1LJ_Fg2o1-sK88uBLtHp__ppStbKpI28X_qqkdRave/exec';
 
-function jsonp(params){
-  return new Promise((resolve, reject)=>{
-    const cbName = 'cb_' + Math.random().toString(36).slice(2);
-    const script = document.createElement('script');
-    window[cbName] = (data)=>{ resolve(data); delete window[cbName]; script.remove(); };
-    const url = new URL(API_URL);
-    Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
-    url.searchParams.set('callback', cbName);
-    script.src = url.toString();
-    script.onerror = ()=>reject(new Error('تعذر الاتصال بالسيرفر'));
-    document.body.appendChild(script);
-  });
+async function apiGet(params){
+  const url = new URL(API_URL);
+  Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
+  const res = await fetch(url);
+  return res.json();
 }
-async function apiGet(params){ return jsonp(params); }
-async function apiPost(action, payload){ return jsonp({action, ...payload}); }
+async function apiPost(action, payload){
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify({action, ...payload})
+  });
+  return res.json();
+}
 
 const STAGES = ['supervisor','sales','regional','warehouse','field','accounts'];
 const STAGE_LABEL = {supervisor:'المشرف', sales:'مدير المبيعات', regional:'المدير الإقليمي', warehouse:'المخزن', field:'التنفيذ الميداني', accounts:'الحسابات'};
@@ -197,6 +197,12 @@ function setFilter(f, btn){
 
 function roleStageIndex(role){ return STAGES.indexOf(role); }
 function typeBadge(t){ return t==='install' ? '<span class="type-badge install">تركيب</span>' : '<span class="type-badge removal">تنزيل</span>'; }
+function galleryItem(url, icon, label){
+  if(url){
+    return `<a class="ph has-img" href="${url}" target="_blank" style="background-image:url(${url})" title="${label} — دوس للتكبير"></a>`;
+  }
+  return `<div class="ph">${icon}<span>${label}</span></div>`;
+}
 function trackerHTML(req){
   return STAGES.map((s,i)=>{
     let cls='seg';
@@ -250,12 +256,7 @@ function openModal(gi){
       <div><b>المنطقة</b>${r.area}</div>
       <div><b>التاريخ</b>${r.date}</div>
     </div>
-    <div class="gallery">
-      <div class="ph">🪪<span>البطاقة</span></div>
-      <div class="ph">🏪<span>المحل</span></div>
-      <div class="ph">🧾<span>الإيصال</span></div>
-      <div class="ph">📄<span>العقد</span></div>
-    </div>
+    <div class="gallery">${galleryItem(r.cardUrl, "🪪", "البطاقة")}${galleryItem(r.shopUrl, "🏪", "المحل")}${galleryItem(r.receiptUrl, "🧾", "الإيصال")}${galleryItem(r.contractUrl, "📄", "العقد")}</div>
     <div class="stages">
       <h4>مسار الطلب الكامل</h4>
       ${STAGES.map((s,i)=>`<div class="stage-row ${i===myIdx?'self':''}"><span>${STAGE_LABEL[s]}</span>${stagePillFor(r,i)}</div>`).join('')}
