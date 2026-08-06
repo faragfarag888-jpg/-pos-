@@ -112,19 +112,48 @@
 <script>
 const API_URL = 'https://script.google.com/a/macros/aman.eg/s/AKfycbzhQxpFaT6RaqekR2E-7K2U5i1LJ_Fg2o1-sK88uBLtHp__ppStbKpI28X_qqkdRave/exec';
 
-async function apiGet(params){
-  const url = new URL(API_URL);
-  Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
-  const res = await fetch(url);
-  return res.json();
-}
-async function apiPost(action, payload){
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: {'Content-Type': 'text/plain;charset=utf-8'},
-    body: JSON.stringify({action, ...payload})
+function jsonp(params){
+  return new Promise((resolve, reject)=>{
+    const cbName = 'cb_' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    window[cbName] = (data)=>{ resolve(data); delete window[cbName]; script.remove(); };
+    const url = new URL(API_URL);
+    Object.entries(params).forEach(([k,v])=>{ if(v!==undefined && v!==null) url.searchParams.set(k, v); });
+    url.searchParams.set('callback', cbName);
+    script.src = url.toString();
+    script.onerror = ()=>reject(new Error('تعذر الاتصال بالسيرفر'));
+    document.body.appendChild(script);
   });
-  return res.json();
+}
+async function apiGet(params){ return jsonp(params); }
+async function apiPost(action, payload){ return jsonp({action, ...payload}); }
+
+// إرسال بيانات كبيرة (فيها صور) من غير قيود CORS أو طول الرابط
+function postLargePayload(action, payload){
+  return new Promise((resolve)=>{
+    const iframeName = 'frame_' + Math.random().toString(36).slice(2);
+    const iframe = document.createElement('iframe');
+    iframe.name = iframeName;
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = API_URL;
+    form.target = iframeName;
+
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'payload';
+    input.value = JSON.stringify({action, ...payload});
+    form.appendChild(input);
+    document.body.appendChild(form);
+
+    iframe.onload = ()=>{
+      setTimeout(()=>{ form.remove(); iframe.remove(); resolve({success:true}); }, 300);
+    };
+    form.submit();
+  });
 }
 
 const STAGES = ['supervisor','sales','regional','warehouse','field','accounts'];
